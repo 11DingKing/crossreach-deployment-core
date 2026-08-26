@@ -1,0 +1,13 @@
+CREATE INDEX idx_sessions_user_active ON sessions(user_id, expires_at, revoked_at);
+CREATE INDEX idx_projects_region_status ON projects(region, status, updated_at DESC);
+CREATE INDEX idx_sites_project ON sites(project_id, id);
+CREATE INDEX idx_batches_project_status ON device_batches(project_id, status, updated_at DESC);
+CREATE INDEX idx_milestones_due ON milestones(status, due_at);
+CREATE INDEX idx_reservations_project_status ON resource_reservations(project_id, status, expires_at);
+CREATE INDEX idx_engineer_schedule ON engineer_assignments(engineer_user_id, starts_at, ends_at, status);
+CREATE INDEX idx_training_project_start ON training_sessions(project_id, starts_at);
+CREATE INDEX idx_acceptance_project_phase ON acceptances(project_id, phase);
+CREATE INDEX idx_maintenance_open ON maintenance_cases(project_id, status, updated_at DESC);
+CREATE INDEX idx_jobs_claim ON outbox_jobs(status, available_at, lease_until);
+CREATE INDEX idx_audit_object ON audit_events(object_type, object_id, created_at DESC);
+CREATE INDEX idx_audit_request ON audit_events(request_id, created_at);
