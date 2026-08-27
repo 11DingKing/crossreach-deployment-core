@@ -97,10 +97,7 @@ func (s *Service) Reserve(ctx context.Context, principal domain.Principal, input
 	if err != nil {
 		return domain.ResourceReservation{}, err
 	}
-	if err := s.repo.ClaimInventoryCapacity(ctx, item.ID, reservation.Quantity, input.InventoryVersion, now); err != nil {
-		return domain.ResourceReservation{}, err
-	}
-	if err := s.repo.CreateResourceReservation(ctx, reservation, event); err != nil {
+	if err := s.repo.ReserveInventory(ctx, reservation, input.InventoryVersion, event); err != nil {
 		return domain.ResourceReservation{}, err
 	}
 	return reservation, nil
