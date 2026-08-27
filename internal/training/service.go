@@ -105,10 +105,7 @@ func (s *Service) Enroll(ctx context.Context, principal domain.Principal, sessio
 	if err != nil {
 		return domain.TrainingEnrollment{}, err
 	}
-	if err := s.repo.ClaimTrainingSeat(ctx, session.ID, version); err != nil {
-		return domain.TrainingEnrollment{}, err
-	}
-	if err := s.repo.CreateTrainingEnrollment(ctx, enrollment, event); err != nil {
+	if err := s.repo.Enroll(ctx, enrollment, version, event); err != nil {
 		return domain.TrainingEnrollment{}, err
 	}
 	return enrollment, nil

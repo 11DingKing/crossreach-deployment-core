@@ -60,8 +60,7 @@ type Resources interface {
 type Training interface {
 	CreateTraining(context.Context, domain.TrainingSession, domain.AuditEvent) error
 	GetTraining(context.Context, string) (domain.TrainingSession, error)
-	ClaimTrainingSeat(context.Context, string, int64) error
-	CreateTrainingEnrollment(context.Context, domain.TrainingEnrollment, domain.AuditEvent) error
+	Enroll(context.Context, domain.TrainingEnrollment, int64, domain.AuditEvent) error
 }
 
 type Governance interface {

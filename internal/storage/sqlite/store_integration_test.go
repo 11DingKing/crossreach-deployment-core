@@ -538,6 +538,59 @@ func TestTrainingEnrollmentHonorsCapacityVersionAndUniqueness(t *testing.T) {
 		testAudit("training.enroll.full", "enrollment", second.ID)); !apperr.IsCode(err, apperr.CodeCapacity) {
 		t.Fatalf("Enroll(full) error = %v, want capacity", err)
 	}
+
+	// A duplicate submission of the same participant must surface a conflict and
+	// roll back the seat/version bump atomically, leaving room for a later
+	// eligible learner instead of leaking a phantom seat. Use a session with a
+	// free seat so the rolled-back duplicate does not also trip the capacity guard.
+	spacious := domain.TrainingSession{ID: "training-spacious", ProjectID: project.ID, SiteID: site.ID,
+		TrainerID: "trainer", Capacity: 2, Status: "open", StartsAt: fixedTime().Add(time.Hour), Version: 1}
+	if err := store.CreateTraining(context.Background(), spacious,
+		testAudit("training.create.spacious", "training", spacious.ID)); err != nil {
+		t.Fatalf("CreateTraining(spacious) error = %v", err)
+	}
+	first := domain.TrainingEnrollment{ID: "enrollment-spacious-1", SessionID: spacious.ID,
+		ParticipantID: "participant", Status: "enrolled", CreatedAt: fixedTime()}
+	if err := store.Enroll(context.Background(), first, 1,
+		testAudit("training.enroll.spacious", "enrollment", first.ID)); err != nil {
+		t.Fatalf("Enroll(spacious first) error = %v", err)
+	}
+	before, err := store.GetTraining(context.Background(), spacious.ID)
+	if err != nil {
+		t.Fatalf("GetTraining(spacious) error = %v", err)
+	}
+	duplicate := first
+	duplicate.ID = "enrollment-spacious-duplicate"
+	if err := store.Enroll(context.Background(), duplicate, before.Version,
+		testAudit("training.enroll.duplicate", "enrollment", duplicate.ID)); !apperr.IsCode(err, apperr.CodeConflict) {
+		t.Fatalf("Enroll(duplicate) error = %v, want conflict", err)
+	}
+	rolledBack, err := store.GetTraining(context.Background(), spacious.ID)
+	if err != nil {
+		t.Fatalf("GetTraining(spacious) after duplicate error = %v", err)
+	}
+	if rolledBack.Enrolled != before.Enrolled || rolledBack.Version != before.Version {
+		t.Fatalf("duplicate enrollment leaked seat: enrolled=%d version=%d, want enrolled=%d version=%d",
+			rolledBack.Enrolled, rolledBack.Version, before.Enrolled, before.Version)
+	}
+
+	// The seat freed by the rolled-back duplicate must accept a distinct learner
+	// using the same version the failed attempt observed.
+	deferred := first
+	deferred.ID = "enrollment-spacious-deferred"
+	deferred.ParticipantID = "engineer"
+	if err := store.Enroll(context.Background(), deferred, before.Version,
+		testAudit("training.enroll.deferred", "enrollment", deferred.ID)); err != nil {
+		t.Fatalf("Enroll(deferred) error = %v, want success after rollback", err)
+	}
+	admitted, err := store.GetTraining(context.Background(), spacious.ID)
+	if err != nil {
+		t.Fatalf("GetTraining(spacious) after deferred error = %v", err)
+	}
+	if admitted.Enrolled != before.Enrolled+1 || admitted.Version != before.Version+1 {
+		t.Fatalf("deferred enrollment did not advance session: enrolled=%d version=%d, want enrolled=%d version=%d",
+			admitted.Enrolled, admitted.Version, before.Enrolled+1, before.Version+1)
+	}
 }
 
 func TestAcceptanceRequiresOperationalBatchAndCompletesMilestone(t *testing.T) {
